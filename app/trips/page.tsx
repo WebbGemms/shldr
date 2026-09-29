@@ -32,6 +32,7 @@ function TripsPageContent() {
   }
   const [accountId, setAccountId] = useState<string>('');
   const [displayMode, setDisplayMode] = useState<LocationDisplayMode>('map');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'personal' | 'work'>('all');
   const { trips, loading, error, setTrips } = useTrips(accountId);
 
   useEffect(() => {
@@ -63,10 +64,13 @@ function TripsPageContent() {
   };
 
   const tabValue = chosenTab ?? (filterTrips(trips, 1).length > 0 ? 1 : 0);
-  const filteredTrips = useMemo(() => filterTrips(trips, tabValue), [trips, tabValue]);
+  const filteredTrips = useMemo(() => {
+    const byDate = filterTrips(trips, tabValue);
+    return typeFilter === 'all' ? byDate : byDate.filter((trip) => trip.type === typeFilter);
+  }, [trips, tabValue, typeFilter]);
   const uncategorizedTrip = useMemo(
-    () => trips.find((trip) => trip.isUncategorized) ?? null,
-    [trips],
+    () => trips.find((trip) => trip.isUncategorized && (typeFilter === 'all' || trip.type === typeFilter)) ?? null,
+    [trips, typeFilter],
   );
 
   return (
@@ -78,7 +82,7 @@ function TripsPageContent() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
         >
-          <SubTabs value={tabValue} onChange={(_, v) => setChosenTab(v)} accountId={accountId} onTripCreated={handleTripCreated} />
+          <SubTabs value={tabValue} onChange={(_, v) => setChosenTab(v)} accountId={accountId} onTripCreated={handleTripCreated} typeFilter={typeFilter} onTypeFilterChange={setTypeFilter} />
 
           {tabValue === 3 ? (
             <UncategorizedEventCards trip={uncategorizedTrip} tripsLoading={loading} />

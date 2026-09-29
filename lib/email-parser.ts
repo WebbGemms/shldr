@@ -567,7 +567,7 @@ function extractDestinationCity(body: string, type: ReservationType, location: s
   return null;
 }
 
-const COUNTRY_ALIASES: Record<string, string> = {
+export const COUNTRY_ALIASES: Record<string, string> = {
   it: 'Italy', italy: 'Italy', italia: 'Italy', italie: 'Italy', italien: 'Italy', itália: 'Italy',
   switzerland: 'Switzerland', suisse: 'Switzerland', svizzera: 'Switzerland', schweiz: 'Switzerland', suiza: 'Switzerland',
   france: 'France', francia: 'France', frankreich: 'France', frança: 'France',
@@ -601,20 +601,25 @@ const CITY_TO_COUNTRY: Record<string, string> = {
   frankfurt: 'Germany', cologne: 'Germany', köln: 'Germany',
 };
 
-function extractDestinationCountry(body: string, location: string | null): string | null {
-  const address = body.match(/(?:address|dirección|direccion|adresse|indirizzo|endereço|endereco)\s*(?::|\n)+\s*([^\n]{3,160})/i)?.[1];
-  const source = `${address ?? ''} ${location ?? ''}`.toLowerCase();
+/**
+ * Best-effort country inference from a free-form location or address string.
+ * Returns a canonical country name (e.g. "Italy") or null.
+ */
+export function inferCountryFromLocation(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const source = text.toLowerCase();
   for (const [alias, country] of Object.entries(COUNTRY_ALIASES)) {
     if (new RegExp(`(?:^|[^\\p{L}])${alias}(?:$|[^\\p{L}])`, 'iu').test(source)) return country;
   }
-  // Fallback: infer country from city name
-  if (location) {
-    const cityLower = location.toLowerCase().trim();
-    for (const [city, country] of Object.entries(CITY_TO_COUNTRY)) {
-      if (cityLower.includes(city)) return country;
-    }
+  for (const [city, country] of Object.entries(CITY_TO_COUNTRY)) {
+    if (source.includes(city)) return country;
   }
   return null;
+}
+
+function extractDestinationCountry(body: string, location: string | null): string | null {
+  const address = body.match(/(?:address|dirección|direccion|adresse|indirizzo|endereço|endereco)\s*(?::|\n)+\s*([^\n]{3,160})/i)?.[1];
+  return inferCountryFromLocation(`${address ?? ''} ${location ?? ''}`);
 }
 
 function extractCarDetails(body: string, location: string | null): string | null {

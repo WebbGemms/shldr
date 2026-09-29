@@ -10,6 +10,7 @@ import {
   activityReservations,
   transportReservations,
 } from '@/db/schema';
+import { propagateSharedFlightConfirmations } from '@/lib/flight-confirmations';
 
 const reservationSchema = z.object({
   type: z.enum(['flight', 'hotel', 'car', 'rail', 'cruise', 'activity', 'restaurant', 'transport', 'other']),
@@ -75,7 +76,9 @@ export async function GET(
     },
   });
 
-  const withDetails = result.map((r) => {
+  const withPropagated = propagateSharedFlightConfirmations(result);
+
+  const withDetails = withPropagated.map((r) => {
     const details: any = {};
     if (r.flightDetails) details.flight = r.flightDetails;
     if (r.hotelDetails) details.hotel = r.hotelDetails;

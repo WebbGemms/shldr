@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Divider, HelperText, Text, useTheme } from 'react-native-paper';
+import { Divider, HelperText, SegmentedButtons, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createTripSchema } from '@shldr/shared';
 import { useAccounts } from '@/hooks/use-accounts';
@@ -29,6 +29,7 @@ export function NewTripSheet({
   const createTrip = useCreateTrip();
   const createdTripId = useRef<string | null>(null);
   const [title, setTitle] = useState('');
+  const [tripType, setTripType] = useState<'personal' | 'work'>('personal');
   const [destinationCity, setDestinationCity] = useState('');
   const [destinationCountry, setDestinationCountry] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -58,6 +59,7 @@ export function NewTripSheet({
           const parsed = createTripSchema.safeParse({
             accountId,
             title: title.trim(),
+            type: tripType,
             startDate,
             endDate,
             destinationCity: destinationCity.trim() || undefined,
@@ -91,6 +93,15 @@ export function NewTripSheet({
                 showsVerticalScrollIndicator={false}
               >
                 <TextField label="Trip title" value={title} onChangeText={setTitle} style={styles.input} />
+                <SegmentedButtons
+                  value={tripType}
+                  onValueChange={(value) => setTripType(value as 'personal' | 'work')}
+                  buttons={[
+                    { value: 'personal', label: 'Personal' },
+                    { value: 'work', label: 'Work' },
+                  ]}
+                  style={styles.input}
+                />
                 <TextField
                   label="Destination city"
                   value={destinationCity}

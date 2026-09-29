@@ -18,12 +18,14 @@ export const destinationSchema = z.object({
 });
 
 export const tripStatusSchema = z.enum(['planning', 'confirmed', 'active', 'completed', 'cancelled']);
+export const tripTypeSchema = z.enum(['personal', 'work']);
 
 export const createTripSchema = z.object({
   accountId: z.string().uuid(),
   title: z.string().min(1, 'Give your trip a name').max(255),
   description: z.string().optional(),
   status: tripStatusSchema.default('planning'),
+  type: tripTypeSchema.default('personal'),
   startDate: z.string().min(1, 'Pick a start date'),
   endDate: z.string().min(1, 'Pick an end date'),
   originAirport: z.string().max(10).optional(),

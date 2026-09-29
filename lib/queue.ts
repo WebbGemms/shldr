@@ -2,6 +2,7 @@ import { Queue } from 'bullmq';
 import type {
   TripImportConfirmationOptions,
   TripImportFailureOptions,
+  ImportAccountChoiceOptions,
 } from '@/lib/email-templates';
 
 let cachedConnection: ReturnType<typeof buildConnection> | null = null;
@@ -69,7 +70,8 @@ export interface NotificationsJob {
 
 export type EmailDeliveryJob =
   | { kind: 'trip-import-confirmation'; options: TripImportConfirmationOptions }
-  | { kind: 'trip-import-failure'; options: TripImportFailureOptions };
+  | { kind: 'trip-import-failure'; options: TripImportFailureOptions }
+  | { kind: 'import-account-choice'; options: ImportAccountChoiceOptions };
 
 const queueCache = new Map<string, Queue>();
 

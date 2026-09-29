@@ -23,6 +23,7 @@ export interface UITrip {
   image: string | null;
   monthYear: string;
   isUncategorized: boolean;
+  type: 'personal' | 'work';
   createdBy: string;
   members: APITripMember[];
 }
@@ -72,6 +73,7 @@ export function formatTrip(trip: APITrip): UITrip {
     image: trip.coverImage || null,
     monthYear: start.format('MMMM YYYY'),
     isUncategorized: trip.isUncategorized ?? false,
+    type: trip.type ?? 'personal',
     createdBy: trip.createdBy || '',
     members: trip.tripMembers || [],
   };

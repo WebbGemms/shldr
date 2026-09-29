@@ -15,6 +15,7 @@ import {
   Box,
   Chip,
   Typography,
+  MenuItem,
 } from '@mui/material';
 import { CloseIcon, LocationIcon } from '@/components/Icons';
 import { LocalizationProvider, DateCalendar } from '@mui/x-date-pickers';
@@ -23,6 +24,20 @@ import dayjs, { type Dayjs } from 'dayjs';
 import LocationInput, { type LocationResult } from './LocationInput';
 import AttachmentsSection from './attachments/AttachmentsSection';
 import { type UITrip } from '../hooks/use-trips';
+import { cleanCityPart, parseLocationDestination } from '@/lib/location-parse';
+
+/** Reduce a destination to city/state/country — e.g. a stored raw address
+ *  like "Via Antares 1 Santa Teresa di Gallura SS 07028 IT" becomes
+ *  { city: 'Santa Teresa di Gallura', state: 'SS', country: 'Italy' }. */
+function toDestinationParts(d: { city: string; state?: string | null; country: string }) {
+  const parsed = parseLocationDestination(d.city);
+  const storedCountry = d.country && /^[\p{L}' .-]{2,}$/u.test(d.country) ? d.country : '';
+  return {
+    city: parsed?.city ?? cleanCityPart(d.city),
+    state: d.state || parsed?.state || '',
+    country: parsed?.country ?? storedCountry,
+  };
+}
 
 interface EditTripDialogProps {
   open: boolean;
@@ -40,6 +55,7 @@ export default function EditTripDialog({
   focusLocation,
 }: EditTripDialogProps) {
   const [title, setTitle] = useState('');
+  const [tripType, setTripType] = useState<'personal' | 'work'>('personal');
   const [startDate, setStartDate] = useState<Dayjs | null>(null);
   const [endDate, setEndDate] = useState<Dayjs | null>(null);
   const [destinations, setDestinations] = useState<LocationResult[]>([]);
@@ -53,18 +69,25 @@ export default function EditTripDialog({
   useEffect(() => {
     if (open && trip) {
       setTitle(trip.title);
+      setTripType(trip.type);
       setStartDate(dayjs(trip.startDate));
       setEndDate(dayjs(trip.endDate));
-      const initialDestinations = trip.destinations.map((d) => ({
-        city: d.city,
-        state: d.state || '',
-        country: d.country,
-        formattedAddress: d.location,
-        lat: 0,
-        lng: 0,
-      }));
+      const initialDestinations = trip.destinations
+        .map(toDestinationParts)
+        .filter((d) => d.city && d.country)
+        .map((d) => ({
+          ...d,
+          formattedAddress: [d.city, d.state, d.country].filter(Boolean).join(', '),
+          lat: 0,
+          lng: 0,
+        }));
       setDestinations(initialDestinations);
-      initialDestinationsRef.current = JSON.stringify(initialDestinations.map(({ city, state, country }) => ({ city, state, country })));
+      // Compare the submit payload against the RAW stored rows so that any
+      // cleanup applied on load (parsing addresses down to cities, dropping
+      // rows missing city/country) counts as a change and is persisted.
+      initialDestinationsRef.current = JSON.stringify(
+        trip.destinations.map((d) => ({ city: d.city, state: d.state || '', country: d.country }))
+      );
       setError(null);
     }
   }, [open, trip]);
@@ -105,23 +128,25 @@ export default function EditTripDialog({
     setError(null);
 
     try {
-      const firstDest = destinations[0];
-      const destinationPayload = destinations.map((d) => ({
-        city: d.city,
-        state: d.state,
-        country: d.country,
-      }));
+      const destinationPayload = destinations
+        .map(toDestinationParts)
+        .filter((d) => d.city && d.country);
       const destinationsChanged = JSON.stringify(destinationPayload) !== initialDestinationsRef.current;
       const response = await fetch(`/api/trips/${trip.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: title.trim(),
+          type: tripType,
           startDate: startDate.format('YYYY-MM-DD'),
           endDate: endDate.format('YYYY-MM-DD'),
-          destinationCity: firstDest?.city,
-          destinationCountry: firstDest?.country,
-          ...(destinationsChanged ? { destinations: destinationPayload } : {}),
+          ...(destinationsChanged
+            ? {
+                destinationCity: destinationPayload[0]?.city ?? '',
+                destinationCountry: destinationPayload[0]?.country ?? '',
+                destinations: destinationPayload,
+              }
+            : {}),
         }),
       });
 
@@ -157,6 +182,11 @@ export default function EditTripDialog({
             onChange={(e) => setTitle(e.target.value)}
             required
           />
+
+          <TextField select fullWidth label="Trip type" value={tripType} onChange={(event) => setTripType(event.target.value as 'personal' | 'work')}>
+            <MenuItem value="personal">Personal</MenuItem>
+            <MenuItem value="work">Work</MenuItem>
+          </TextField>
 
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <Stack direction="row" spacing={2}>
@@ -231,7 +261,7 @@ export default function EditTripDialog({
                   <Chip
                     key={idx}
                     icon={<LocationIcon />}
-                    label={dest.formattedAddress || `${dest.city}, ${dest.country}`}
+                    label={[dest.city, dest.state, dest.country].filter(Boolean).join(', ')}
                     onDelete={() => handleRemoveDestination(idx)}
                     deleteIcon={<CloseIcon />}
                     sx={{ maxWidth: '100%' }}

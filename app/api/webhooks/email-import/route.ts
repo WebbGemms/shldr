@@ -22,10 +22,11 @@
  * }
  */
 
+import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
-import { accountMembers, tripMembers, notifications } from '@/db/schema';
+import { accountMembers, pendingEmailImports, tripMembers, notifications } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { parseConfirmationEmail } from '@/lib/email-parser';
 import {
@@ -163,6 +164,7 @@ export async function POST(request: NextRequest) {
   let bodyText: string;
   let bodyHtml: string | undefined;
   let suggestedTripTitle: string | undefined;
+  let tripType: 'personal' | 'work' = 'personal';
   let attachments: EmailAttachmentInput[] = [];
   let attachmentRefs: HostingerAttachmentRef[] = [];
 
@@ -200,25 +202,32 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ignored: true, reason: 'unknown_sender' });
     }
     if (resolved.status === 'ambiguous') {
-      console.warn('[webhook/email-import] Ignoring ambiguous sender:', {
-        from: message.fromEmail,
-        accountIds: resolved.accountIds,
+      const token = randomBytes(32).toString('hex');
+      await db.insert(pendingEmailImports).values({
+        token,
+        senderEmail: message.fromEmail,
+        payload: body,
+        candidateAccountIds: resolved.accountIds,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       });
-      notifyImportFailure({
-        to: message.fromEmail,
-        recipientName: message.fromName ?? 'there',
-        originalSubject: message.subject,
-        reason: 'Your email address is linked to multiple Shldr accounts, so we couldn\u2019t tell which one to import into.',
-        tips: [
-          'Make sure you only belong to the Shldr accounts you actively use.',
-          'Contact support if you need help merging or removing an account.',
-        ],
-      });
-      return NextResponse.json({ ok: true, ignored: true, reason: 'ambiguous_sender', accountIds: resolved.accountIds });
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+      await enqueueEmailDelivery({
+        kind: 'import-account-choice',
+        options: {
+          to: message.fromEmail,
+          subject: message.subject,
+          choices: resolved.candidates.map((candidate) => ({
+            accountName: candidate.accountName,
+            url: `${appUrl}/email-import/select/${token}?accountId=${candidate.accountId}`,
+          })),
+        },
+      }, `import-account-choice-${message.eventId}`);
+      return NextResponse.json({ ok: true, pending: true, reason: 'ambiguous_sender' });
     }
 
     accountId = resolved.accountId;
     userId = resolved.userId;
+    tripType = resolved.tripType;
     messageId = message.messageId ?? message.eventId;
     subject = message.subject;
     bodyText = message.bodyText ?? message.bodyHtml ?? '';
@@ -309,6 +318,7 @@ export async function POST(request: NextRequest) {
         userId,
         event,
         suggestedTitle: suggestedTripTitle,
+        tripType,
       });
     }
 

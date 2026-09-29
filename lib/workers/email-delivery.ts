@@ -1,5 +1,5 @@
 import { Worker } from 'bullmq';
-import { sendTripImportConfirmation, sendTripImportFailure } from '@/lib/mailer';
+import { sendImportAccountChoice, sendTripImportConfirmation, sendTripImportFailure } from '@/lib/mailer';
 import { getRedisConnection, type EmailDeliveryJob } from '@/lib/queue';
 
 export const emailDeliveryWorker = new Worker<EmailDeliveryJob>(
@@ -7,6 +7,11 @@ export const emailDeliveryWorker = new Worker<EmailDeliveryJob>(
   async (job) => {
     if (job.data.kind === 'trip-import-confirmation') {
       await sendTripImportConfirmation(job.data.options);
+      return;
+    }
+
+    if (job.data.kind === 'import-account-choice') {
+      await sendImportAccountChoice(job.data.options);
       return;
     }
 

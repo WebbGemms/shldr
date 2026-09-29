@@ -316,6 +316,9 @@ export default function TripCards({ loading, error, trips, onTripClick, onTripDe
                 >
                   {trip.title}
                 </Typography>
+                <Box sx={{ mt: 0.75 }}>
+                  <Chip size="small" label={trip.type === 'work' ? 'Work' : 'Personal'} color={trip.type === 'work' ? 'primary' : 'default'} />
+                </Box>
 
                 {/* Date · duration — Airbnb body-sm: 14px, muted */}
                 <Typography

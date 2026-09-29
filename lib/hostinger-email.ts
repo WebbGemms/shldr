@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'crypto';
 import { ilike, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { accountMembers, gmailAccounts, user } from '@/db/schema';
+import { accountMembers, gmailAccounts, reservationEmails, user } from '@/db/schema';
 
 export type HostingerAttachmentRef = {
   fileName: string | null;
@@ -186,10 +186,18 @@ export async function enrichHostingerBody(message: HostingerInboundMessage): Pro
   }
 }
 
+export type ImportAccountCandidate = {
+  accountId: string;
+  accountName: string;
+  userId: string;
+  matchedEmail: string;
+  tripType: 'personal' | 'work';
+};
+
 export type ResolvedImportAccount =
-  | { status: 'resolved'; accountId: string; userId: string; matchedEmail: string }
+  | ({ status: 'resolved' } & ImportAccountCandidate)
   | { status: 'unknown_sender' }
-  | { status: 'ambiguous'; accountIds: string[] };
+  | { status: 'ambiguous'; candidates: ImportAccountCandidate[]; accountIds: string[] };
 
 /** Resolve the sender like Scheeme: primary login email reaches memberships; connected Gmail emails reach their account. */
 export async function resolveImportAccount(
@@ -204,28 +212,46 @@ export async function resolveImportAccount(
     columns: { id: true, email: true },
   });
 
-  let candidates: Array<{ accountId: string; userId: string; matchedEmail: string }> = [];
+  const candidates: ImportAccountCandidate[] = [];
   if (primaryUser) {
     const memberships = await db.query.accountMembers.findMany({
       where: eq(accountMembers.userId, primaryUser.id),
       columns: { accountId: true, userId: true },
+      with: { account: { columns: { name: true } } },
     });
-    candidates = memberships.map((membership) => ({
+    candidates.push(...memberships.map((membership) => ({
       accountId: membership.accountId,
+      accountName: membership.account.name,
       userId: membership.userId,
       matchedEmail: primaryUser.email,
-    }));
-  } else {
-    const gmailMatches = await db.query.gmailAccounts.findMany({
-      where: ilike(gmailAccounts.email, normalized),
-      columns: { accountId: true, userId: true, email: true },
-    });
-    candidates = gmailMatches.map((match) => ({
-      accountId: match.accountId,
-      userId: match.userId,
-      matchedEmail: match.email,
-    }));
+      tripType: 'personal' as const,
+    })));
   }
+
+  const gmailMatches = await db.query.gmailAccounts.findMany({
+    where: ilike(gmailAccounts.email, normalized),
+    columns: { accountId: true, userId: true, email: true },
+    with: { account: { columns: { name: true } } },
+  });
+  candidates.push(...gmailMatches.map((match) => ({
+    accountId: match.accountId,
+    accountName: match.account.name,
+    userId: match.userId,
+    matchedEmail: match.email,
+    tripType: 'personal' as const,
+  })));
+
+  const emailMatches = await db.query.reservationEmails.findMany({
+    where: ilike(reservationEmails.email, normalized),
+    with: { account: { columns: { name: true } } },
+  });
+  candidates.push(...emailMatches.map((match) => ({
+    accountId: match.accountId,
+    accountName: match.account.name,
+    userId: match.userId,
+    matchedEmail: match.email,
+    tripType: match.tripType,
+  })));
 
   const uniqueCandidates = Array.from(
     new Map(candidates.map((candidate) => [candidate.accountId, candidate])).values(),
@@ -235,8 +261,10 @@ export async function resolveImportAccount(
     : uniqueCandidates;
 
   if (filtered.length === 1) return { status: 'resolved', ...filtered[0] };
-  if (filtered.length > 1) return { status: 'ambiguous', accountIds: filtered.map((c) => c.accountId) };
-  return { status: candidates.length ? 'ambiguous' : 'unknown_sender', accountIds: candidates.map((c) => c.accountId) };
+  if (filtered.length > 1) return { status: 'ambiguous', candidates: filtered, accountIds: filtered.map((c) => c.accountId) };
+  return uniqueCandidates.length
+    ? { status: 'ambiguous', candidates: uniqueCandidates, accountIds: uniqueCandidates.map((c) => c.accountId) }
+    : { status: 'unknown_sender' };
 }
 
 export function verifyHostingerBearerToken(

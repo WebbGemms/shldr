@@ -274,6 +274,29 @@ export function buildTripImportConfirmationHtml(opts: TripImportConfirmationOpti
 
 // ── Trip import failure ───────────────────────────────────────────────────────
 
+export interface ImportAccountChoiceOptions {
+  to: string;
+  subject: string;
+  choices: Array<{ accountName: string; url: string }>;
+}
+
+export function buildImportAccountChoiceHtml({ subject, choices }: Omit<ImportAccountChoiceOptions, 'to'>): string {
+  const buttons = choices.map((choice) => `
+    <div style="margin:0 0 12px;">${emailButton(choice.url, `Import to ${choice.accountName}`)}</div>
+  `).join('');
+  return emailLayout({
+    preheader: 'Choose where to import your forwarded reservation.',
+    heading: 'Choose an account',
+    bodyHtml: `
+      <p style="margin:0 0 16px;color:${TEXT_BODY};font-size:16px;line-height:1.6;">
+        The email “${escapeHtml(subject)}” matches more than one Shldr account. Choose where this reservation should go. This choice applies only to this import.
+      </p>
+      ${buttons}
+      <p style="margin:16px 0 0;color:${TEXT_MUTED};font-size:13px;">These links expire in 24 hours.</p>`,
+    footerReason: 'You’re receiving this because an email was forwarded to Shldr for import.',
+  });
+}
+
 export interface TripImportFailureOptions {
   to: string;
   recipientName: string;

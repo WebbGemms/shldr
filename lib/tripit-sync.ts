@@ -400,12 +400,32 @@ export async function syncTripItFeed(feedId: string, userId: string): Promise<Sy
         result.created++;
       }
 
-      // Upsert each segment as a reservation under this trip
-      for (const seg of segments) {
-        const resExternalUid = `tripit::item::${seg.uid}`;
+      // Parse segment metadata first so we can propagate shared confirmation
+      // numbers across flight segments of the same trip.
+      const parsedSegments = segments.map((seg) => {
         const resType = guessReservationType(seg.summary, seg.description);
         const mappedType = resType === 'restaurant' ? 'activity' : resType;
         const meta = parseSegmentDescription(seg.description, mappedType, seg.summary);
+        const flightParsed = mappedType === 'flight' ? parseFlightSummary(seg.summary) : null;
+        return { seg, mappedType, meta, flightParsed };
+      });
+
+      // If exactly one confirmation number appears across all flight segments
+      // (or the trip-level event) in this trip, use it for any flight segment
+      // that didn't include one.
+      const tripConfirmation = tripEvent?.description ? extractConfirmationNumber(tripEvent.description) : null;
+      const flightConfirmations = new Set<string>();
+      if (tripConfirmation) flightConfirmations.add(tripConfirmation);
+      for (const p of parsedSegments) {
+        if (p.mappedType === 'flight' && p.meta.confirmationNumber) {
+          flightConfirmations.add(p.meta.confirmationNumber);
+        }
+      }
+      const sharedConfirmation = flightConfirmations.size === 1 ? flightConfirmations.values().next().value : undefined;
+
+      // Upsert each segment as a reservation under this trip
+      for (const { seg, mappedType, meta, flightParsed } of parsedSegments) {
+        const resExternalUid = `tripit::item::${seg.uid}`;
 
         // Dedup key stored in providerWebsite — not visible in UI
         const existingRes = await db.query.reservations.findFirst({
@@ -416,16 +436,16 @@ export async function syncTripItFeed(feedId: string, userId: string): Promise<Sy
         });
 
         // For flights, build display title as "MIA → FRA"; store tz label in providerPhone for timezone display
-        const flightParsed = mappedType === 'flight' ? parseFlightSummary(seg.summary) : null;
         const displayTitle = flightParsed ? flightParsed.displayTitle : seg.summary;
         // TripIt iCal has no TZID on DTSTART — use the tz label extracted from the description
         const tzDisplay = meta.tzDisplay ?? seg.startTzid ?? null;
         let structuredNotes = meta.notes ?? null;
         if (mappedType === 'flight') {
+          const confirmation = meta.confirmationNumber ?? sharedConfirmation;
           const parts: string[] = [];
           if (meta.depTime) parts.push(`Departs ${meta.depTime}`);
           if (flightParsed) parts.push(`Flight Number ${flightParsed.flightNumber}`);
-          if (meta.confirmationNumber) parts.push(`Confirmation ${meta.confirmationNumber}`);
+          if (confirmation) parts.push(`Confirmation ${confirmation}`);
           if (meta.arriveInfo) parts.push(`Arrive ${meta.arriveInfo}`);
           structuredNotes = parts.length ? parts.join('\n') : null;
         }
@@ -437,7 +457,7 @@ export async function syncTripItFeed(feedId: string, userId: string): Promise<Sy
               startDateTime: seg.start,
               endDateTime: seg.end,
               location: seg.location || null,
-              confirmationNumber: meta.confirmationNumber ?? existingRes.confirmationNumber,
+              confirmationNumber: meta.confirmationNumber ?? sharedConfirmation ?? existingRes.confirmationNumber,
               providerName: meta.providerName ?? existingRes.providerName,
               notes: structuredNotes ?? existingRes.notes,
               providerPhone: tzDisplay ?? existingRes.providerPhone,
@@ -452,7 +472,7 @@ export async function syncTripItFeed(feedId: string, userId: string): Promise<Sy
             startDateTime: seg.start,
             endDateTime: seg.end,
             location: seg.location || null,
-            confirmationNumber: meta.confirmationNumber ?? null,
+            confirmationNumber: meta.confirmationNumber ?? sharedConfirmation ?? null,
             providerName: meta.providerName ?? null,
             notes: structuredNotes,
             providerPhone: tzDisplay ?? null,

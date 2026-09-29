@@ -4,6 +4,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { db } from '@/db';
 import { getCityForAirport } from '@/lib/airport-cities';
+import { inferCountryFromLocation, parseLocationDestination } from '@/lib/location-parse';
 import {
   trips,
   tripMembers,
@@ -88,16 +89,8 @@ function parseHotelLocation(res: ReservationInput): TripDestination | null {
   if (res.hotelDetails) {
     return { city: res.hotelDetails.city, state: res.hotelDetails.state, country: res.hotelDetails.country };
   }
-  const location = res.location;
-  if (!location) return null;
-  // Try to parse "... City, Country" or "City, Country, ZIP".
-  const parts = location.split(',').map((p) => p.trim());
-  if (parts.length >= 2) {
-    const country = parts[parts.length - 1];
-    const city = parts[parts.length - 2];
-    return { city, state: null, country };
-  }
-  return { city: location, state: null, country: '' };
+  if (!res.location) return null;
+  return parseLocationDestination(res.location);
 }
 
 interface DestinationInput {
@@ -109,11 +102,14 @@ interface DestinationInput {
 }
 
 function getTripDestinations(trip: DestinationInput): TripDestination[] {
-  // 1. Prefer explicitly stored destinations.
+  // 1. Prefer explicitly stored destinations (skip legacy rows that were
+  //    written without a city or country — they fail trip PATCH validation).
   if (trip.tripDestinations && trip.tripDestinations.length > 0) {
-    return trip.tripDestinations
+    const stored = trip.tripDestinations
       .sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder))
-      .map((d) => ({ city: d.city, state: d.state, country: d.country }));
+      .map((d) => ({ city: d.city, state: d.state, country: d.country }))
+      .filter((d) => d.city && d.country);
+    if (stored.length > 0) return stored;
   }
 
   const reservations = trip.reservations || [];
@@ -142,20 +138,21 @@ function getTripDestinations(trip: DestinationInput): TripDestination[] {
       const city = getCityForAirport(arrival) || arrival;
       // Skip the final return to the origin airport.
       if (i === flightAirports.length - 1 && arrival === origin) continue;
-      result.push({ city, state: null, country: '' });
+      const country = inferCountryFromLocation(city);
+      if (country) result.push({ city, state: null, country });
     }
     return result;
   }
 
-  // 4. Fallback to the trip-level destination city.
+  // 4. Fallback to the trip-level destination city (may itself be a raw
+  //    address string from an email import — parse it the same way).
   if (trip.destinationCity) {
-    return [
-      {
-        city: trip.destinationCity,
-        state: null,
-        country: trip.destinationCountry || '',
-      },
-    ];
+    const parsed = parseLocationDestination(trip.destinationCity);
+    const country = trip.destinationCountry || parsed?.country;
+    const city = parsed?.city ?? trip.destinationCity;
+    if (city && country) {
+      return [{ city, state: parsed?.state ?? null, country }];
+    }
   }
   return [];
 }

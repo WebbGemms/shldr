@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Button,
   Stack,
@@ -19,6 +19,7 @@ import {
   DialogContent,
   DialogActions,
   CircularProgress,
+  Drawer,
 } from '@mui/material';
 import {
   EditIcon,
@@ -47,8 +48,9 @@ import {
   CopyEventIcon,
   MailIcon,
   AttachIcon,
+  CloseIcon,
 } from '@/components/Icons';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTheme } from '@mui/material/styles';
 import { type UITrip, formatTrip, type APITrip } from '../hooks/use-trips';
 import { useReservations, reservationsToPlanDays } from '../hooks/use-reservations';
@@ -62,6 +64,7 @@ import AddPlanButton, { type PlanType } from './AddPlanButton';
 import PlanDialog from './PlanDialog';
 import MoveEventDialog from './MoveEventDialog';
 import PlanDetails from './PlanDetails';
+import TripEventDetail from './TripEventDetail';
 import AttachmentChips from './attachments/AttachmentChips';
 import AddAttachmentDialog from './attachments/AddAttachmentDialog';
 import AttachmentPreviewDialog from './attachments/AttachmentPreviewDialog';
@@ -148,6 +151,49 @@ export default function TripDetail({ trip, onTripUpdated, displayMode = 'map' }:
   const [previewDoc, setPreviewDoc] = useState<TripDocument | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
   const [eventAttachOpen, setEventAttachOpen] = useState(false);
+
+  const searchParams = useSearchParams();
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(searchParams.get('event'));
+  const [selectedEventMode, setSelectedEventMode] = useState<'view' | 'edit'>(
+    searchParams.get('mode') === 'edit' ? 'edit' : 'view'
+  );
+  const [drawerOpen, setDrawerOpen] = useState(Boolean(searchParams.get('event')));
+
+  useEffect(() => {
+    const eventId = searchParams.get('event');
+    setSelectedEventId(eventId);
+    setSelectedEventMode(searchParams.get('mode') === 'edit' ? 'edit' : 'view');
+    setDrawerOpen(Boolean(eventId));
+  }, [searchParams]);
+
+  const selectedReservation = useMemo(
+    () => reservations.find((r) => r.id === selectedEventId) ?? null,
+    [reservations, selectedEventId]
+  );
+
+  const openEventDrawer = (eventId: string, mode: 'view' | 'edit' = 'view') => {
+    setSelectedEventId(eventId);
+    setSelectedEventMode(mode);
+    setDrawerOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('event', eventId);
+    if (mode === 'edit') params.set('mode', 'edit');
+    else params.delete('mode');
+    router.push(`/tripdetails/${trip.id}?${params.toString()}`, { scroll: false });
+  };
+
+  const closeEventDrawer = () => {
+    setDrawerOpen(false);
+    setSelectedEventId(null);
+    if (searchParams.get('from') === 'uncategorized') {
+      router.push('/trips?tab=uncategorized', { scroll: false });
+      return;
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('event');
+    params.delete('mode');
+    router.push(`/tripdetails/${trip.id}?${params.toString()}`, { scroll: false });
+  };
 
   const plans = useMemo(
     () => reservationsToPlanDays(reservations, trip.startDate, trip.endDate),
@@ -236,18 +282,18 @@ export default function TripDetail({ trip, onTripUpdated, displayMode = 'map' }:
   const handleViewEvent = () => {
     handleCloseEventMenu();
     if (activeEventId) {
-      router.push(`/tripdetails/${trip.id}/event/${activeEventId}`);
+      openEventDrawer(activeEventId, 'view');
     }
   };
 
   const handleViewEventById = (eventId: string) => {
-    router.push(`/tripdetails/${trip.id}/event/${eventId}`);
+    openEventDrawer(eventId, 'view');
   };
 
   const handleEditEvent = () => {
     handleCloseEventMenu();
     if (activeEventId) {
-      router.push(`/tripdetails/${trip.id}/event/${activeEventId}?mode=edit`);
+      openEventDrawer(activeEventId, 'edit');
     }
   };
 
@@ -906,6 +952,39 @@ export default function TripDetail({ trip, onTripUpdated, displayMode = 'map' }:
         reservationId={activeEventId}
         onAdded={refetchDocs}
       />
+
+      {/* Event detail drawer */}
+      <Drawer
+        anchor="right"
+        open={drawerOpen}
+        onClose={closeEventDrawer}
+        ModalProps={{ style: { zIndex: 1300 } }}
+        PaperProps={{
+          sx: {
+            width: { xs: '100%', md: '75vw' },
+            maxWidth: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+          },
+        }}
+      >
+        <Box sx={{ flex: 1, overflowY: 'auto', p: { xs: 2, md: 4 } }}>
+          {selectedReservation && (
+            <TripEventDetail
+              tripId={trip.id}
+              tripTitle={trip.title}
+              reservation={selectedReservation}
+              initialMode={selectedEventMode}
+              onClose={closeEventDrawer}
+              onDeleted={() => {
+                closeEventDrawer();
+                refetch();
+              }}
+              onUpdated={() => refetch()}
+            />
+          )}
+        </Box>
+      </Drawer>
     </Box>
   );
 }

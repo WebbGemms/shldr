@@ -3,9 +3,11 @@ import {
   buildTripImportFailureHtml,
   type TripImportConfirmationOptions,
   type TripImportFailureOptions,
+  buildImportAccountChoiceHtml,
+  type ImportAccountChoiceOptions,
 } from '@/lib/email-templates';
 
-export type { TripImportConfirmationOptions, TripImportFailureOptions } from '@/lib/email-templates';
+export type { TripImportConfirmationOptions, TripImportFailureOptions, ImportAccountChoiceOptions } from '@/lib/email-templates';
 
 export interface SendMailOptions {
   to: string;
@@ -83,6 +85,14 @@ export async function sendTripImportConfirmation(opts: TripImportConfirmationOpt
     cc: opts.ccEmails.length > 0 ? opts.ccEmails.join(', ') : undefined,
     subject,
     html,
+  });
+}
+
+export async function sendImportAccountChoice(opts: ImportAccountChoiceOptions): Promise<void> {
+  await sendMail({
+    to: opts.to,
+    subject: 'Choose a Shldr account for your reservation',
+    html: buildImportAccountChoiceHtml(opts),
   });
 }
 

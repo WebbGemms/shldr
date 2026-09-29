@@ -20,6 +20,7 @@ const createTripSchema = z.object({
   title: z.string().min(1).max(255),
   description: z.string().optional(),
   status: z.enum(['planning', 'confirmed', 'active', 'completed', 'cancelled']).default('planning'),
+  type: z.enum(['personal', 'work']).default('personal'),
   startDate: z.string(),
   endDate: z.string(),
   originAirport: z.string().max(10).optional(),

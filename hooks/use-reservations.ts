@@ -132,14 +132,24 @@ export function getReservationDetailLines(reservation: APIReservation): DetailLi
         if (f.seat) lines.push({ text: `Seat ${f.seat}` });
         if (f.ticketNumber) lines.push({ text: `Ticket: ${f.ticketNumber}` });
       } else if (reservation.notes && !reservation.notes.startsWith('tripit::')) {
-        // Imported flight — strip the "Departs ..." line (shown in time column) then return rest
-        lines.push({
-          text: reservation.notes
-            .split('\n')
-            .filter(l => !/^Departs\s/i.test(l))
-            .join('\n')
-            .trim(),
-        });
+        // Imported flight — show provider/airline first, then render each note line
+        // separately. Make any "Confirmation: ..." line copyable.
+        if (reservation.providerName) {
+          lines.push({ text: reservation.providerName });
+        }
+        const noteLines = reservation.notes
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .filter((l) => !/^Departs\s/i.test(l));
+        for (const noteLine of noteLines) {
+          const confirmationMatch = noteLine.match(/^Confirmation:\s*(.+)$/i);
+          if (confirmationMatch) {
+            lines.push({ text: noteLine, copyValue: confirmationMatch[1] });
+          } else {
+            lines.push({ text: noteLine });
+          }
+        }
         // Add confirmation number as a clickable copyable line if present and not already in notes
         if (reservation.confirmationNumber && !reservation.notes.includes(reservation.confirmationNumber)) {
           lines.push({ text: `Confirmation: ${reservation.confirmationNumber}`, copyValue: reservation.confirmationNumber });

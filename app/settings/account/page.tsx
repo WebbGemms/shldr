@@ -18,6 +18,7 @@ import { useSettings } from '../SettingsShell';
 import TeamMembers from '@/components/TeamMembers';
 import ChangeEmailDialog from '@/components/ChangeEmailDialog';
 import ChangePasswordDialog from '@/components/ChangePasswordDialog';
+import ReservationEmails from '@/components/ReservationEmails';
 
 export default function AccountPage() {
   const { user, primaryAccount } = useSettings();
@@ -148,6 +149,8 @@ export default function AccountPage() {
           </Stack>
         </CardContent>
       </Card>
+
+      {primaryAccount && <ReservationEmails accountId={primaryAccount.id} primaryEmail={user.email} />}
 
       <Card variant="outlined" sx={{ borderRadius: 2 }}>
         <CardContent sx={{ p: 3 }}>

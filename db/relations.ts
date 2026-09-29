@@ -4,6 +4,7 @@ import {
   accounts,
   accountMembers,
   accountInvites,
+  reservationEmails,
   trips,
   tripMembers,
   tripDestinations,
@@ -43,6 +44,7 @@ export const userRelations = relations(user, ({ many }) => ({
   createdTrips: many(trips),
   notifications: many(notifications),
   gmailAccounts: many(gmailAccounts),
+  reservationEmails: many(reservationEmails),
 }));
 
 export const accountsRelations = relations(accounts, ({ one, many }) => ({
@@ -60,6 +62,7 @@ export const accountsRelations = relations(accounts, ({ one, many }) => ({
     references: [tripitFeeds.accountId],
   }),
   gmailAccounts: many(gmailAccounts),
+  reservationEmails: many(reservationEmails),
   wishlistDestinations: many(wishlistDestinations),
   rankTiers: many(rankTiers),
   rankedCities: many(rankedCities),
@@ -79,6 +82,17 @@ export const accountMembersRelations = relations(accountMembers, ({ one }) => ({
   }),
   user: one(user, {
     fields: [accountMembers.userId],
+    references: [user.id],
+  }),
+}));
+
+export const reservationEmailsRelations = relations(reservationEmails, ({ one }) => ({
+  account: one(accounts, {
+    fields: [reservationEmails.accountId],
+    references: [accounts.id],
+  }),
+  user: one(user, {
+    fields: [reservationEmails.userId],
     references: [user.id],
   }),
 }));

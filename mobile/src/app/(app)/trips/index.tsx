@@ -36,16 +36,20 @@ export default function TripsScreen() {
     setChosenTab(paramTab);
   }
   const [newTripOpen, setNewTripOpen] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<'all' | 'personal' | 'work'>('all');
 
   const { data: accounts } = useAccounts();
   const accountId = accounts?.[0]?.id;
   const { data: trips, isLoading, isRefetching, refetch } = useTrips(accountId);
 
   const tab = chosenTab ?? (filterTrips(trips ?? [], 'active').length > 0 ? 'active' : 'upcoming');
-  const visibleTrips = useMemo(() => filterTrips(trips ?? [], tab), [trips, tab]);
+  const visibleTrips = useMemo(() => {
+    const byDate = filterTrips(trips ?? [], tab);
+    return typeFilter === 'all' ? byDate : byDate.filter((trip) => trip.type === typeFilter);
+  }, [trips, tab, typeFilter]);
   const uncategorizedTrip = useMemo(
-    () => (trips ?? []).find((t) => t.isUncategorized) ?? null,
-    [trips],
+    () => (trips ?? []).find((trip) => trip.isUncategorized && (typeFilter === 'all' || trip.type === typeFilter)) ?? null,
+    [trips, typeFilter],
   );
 
   const openEvent = (tripId: string, reservationId: string) => {
@@ -62,6 +66,16 @@ export default function TripsScreen() {
             setChosenTab(value as TripTab);
           }}
           buttons={TABS}
+        />
+        <SegmentedButtons
+          value={typeFilter}
+          onValueChange={(value) => setTypeFilter(value as 'all' | 'personal' | 'work')}
+          buttons={[
+            { value: 'all', label: 'All' },
+            { value: 'personal', label: 'Personal' },
+            { value: 'work', label: 'Work' },
+          ]}
+          style={styles.typeFilter}
         />
       </View>
 
@@ -127,6 +141,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flex: 1 },
   tabs: { paddingHorizontal: 16, paddingVertical: 12 },
+  typeFilter: { marginTop: 8 },
   list: { paddingHorizontal: 16, paddingBottom: 176 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   fab: { position: 'absolute', right: 20 },

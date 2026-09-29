@@ -34,6 +34,7 @@ export interface APITrip {
   destinationCountry?: string | null;
   coverImage?: string | null;
   status?: string;
+  type?: 'personal' | 'work';
   isUncategorized?: boolean;
   createdBy?: string;
   tripDestinations?: APIDestination[];
@@ -79,6 +80,7 @@ export interface UITrip {
   monthYear: string;
   plans: PlanDay[];
   isUncategorized: boolean;
+  type: 'personal' | 'work';
   createdBy: string;
   members: APITripMember[];
 }
@@ -124,6 +126,7 @@ export function formatTrip(trip: APITrip): UITrip {
     monthYear: start.format('MMMM YYYY'),
     plans: [],
     isUncategorized: trip.isUncategorized ?? false,
+    type: trip.type ?? 'personal',
     createdBy: trip.createdBy || '',
     members: trip.tripMembers || [],
   };

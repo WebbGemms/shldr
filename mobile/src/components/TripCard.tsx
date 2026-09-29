@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image } from 'react-native';
 import { View, StyleSheet, Pressable } from 'react-native';
-import { Text, Card, useTheme } from 'react-native-paper';
+import { Text, Card, Chip, useTheme } from 'react-native-paper';
 import type { UITrip } from '@shldr/shared';
 import { API_URL } from '@/lib/config';
 
@@ -40,9 +40,12 @@ export function TripCard({ trip, onPress }: { trip: UITrip; onPress: () => void 
           </View>
         )}
         <Card.Content style={styles.content}>
-          <Text variant="titleMedium" numberOfLines={1}>
-            {trip.title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text variant="titleMedium" numberOfLines={1} style={styles.title}>
+              {trip.title}
+            </Text>
+            <Chip compact>{trip.type === 'work' ? 'Work' : 'Personal'}</Chip>
+          </View>
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
             {trip.location || 'No destination set'}
           </Text>
@@ -60,4 +63,6 @@ const styles = StyleSheet.create({
   image: { width: '100%', height: 140 },
   imageFallback: { alignItems: 'center', justifyContent: 'center' },
   content: { paddingTop: 12, paddingBottom: 14, gap: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1 },
 });

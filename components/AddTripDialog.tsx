@@ -19,6 +19,7 @@ import {
   Tab,
   ToggleButtonGroup,
   ToggleButton,
+  MenuItem,
 } from '@mui/material';
 import { CloseIcon, LocationIcon } from '@/components/Icons';
 import { LocalizationProvider, DateCalendar } from '@mui/x-date-pickers';
@@ -46,6 +47,7 @@ export default function AddTripDialog({
   const [startDate, setStartDate] = useState<Dayjs | null>(null);
   const [endDate, setEndDate] = useState<Dayjs | null>(null);
   const [destinations, setDestinations] = useState<LocationResult[]>([]);
+  const [tripType, setTripType] = useState<'personal' | 'work'>('personal');
   const [locationInputKey, setLocationInputKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export default function AddTripDialog({
     setStartDate(null);
     setEndDate(null);
     setDestinations([]);
+    setTripType('personal');
     setLocationInputKey((k) => k + 1);
     setError(null);
     setStartAnchor(null);
@@ -493,6 +496,7 @@ export default function AddTripDialog({
         destinationCity: firstDest.city,
         destinationCountry: firstDest.country,
         status: 'planning',
+        type: tripType,
         destinations: destinations.map((d) => ({
           city: d.city,
           state: d.state,
@@ -601,6 +605,10 @@ export default function AddTripDialog({
               onChange={(e) => setTitle(e.target.value)}
               required
             />
+            <TextField select fullWidth label="Trip type" value={tripType} onChange={(event) => setTripType(event.target.value as 'personal' | 'work')}>
+              <MenuItem value="personal">Personal</MenuItem>
+              <MenuItem value="work">Work</MenuItem>
+            </TextField>
 
             <LocalizationProvider dateAdapter={AdapterDayjs}>
               <Stack direction="row" spacing={2}>

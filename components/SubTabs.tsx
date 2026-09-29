@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { ToggleButtonGroup, ToggleButton, Button, Stack, Box } from '@mui/material';
-import { AddIcon } from '@/components/Icons';
+import { Badge, Fab, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded';
+import { AddIcon, CheckIcon } from '@/components/Icons';
 import AddTripDialog from './AddTripDialog';
 
 interface SubTabsProps {
@@ -10,36 +11,34 @@ interface SubTabsProps {
   onChange: (event: React.MouseEvent<HTMLElement>, newValue: number) => void;
   accountId: string;
   onTripCreated?: (trip: any) => void;
+  typeFilter: 'all' | 'personal' | 'work';
+  onTypeFilterChange: (value: 'all' | 'personal' | 'work') => void;
 }
 
-export default function SubTabs({ value, onChange, accountId, onTripCreated }: SubTabsProps) {
+export default function SubTabs({ value, onChange, accountId, onTripCreated, typeFilter, onTypeFilterChange }: SubTabsProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
 
   return (
     <>
-    <Stack 
-      direction={{ xs: 'column', sm: 'row' }} 
-      justifyContent="space-between" 
-      alignItems={{ xs: 'stretch', sm: 'center' }} 
-      sx={{ mb: { xs: 3, sm: 4 } }}
-      spacing={{ xs: 2, sm: 0 }}
-    >
+    <Stack spacing={1.5} sx={{ mb: { xs: 2.5, sm: 4 } }}>
       <ToggleButtonGroup
         value={value}
         exclusive
         onChange={(_, newValue) => newValue !== null && onChange(_, newValue)}
         aria-label="trip switcher"
         sx={{
-          justifyContent: { xs: 'center', sm: 'flex-start' },
+          width: { xs: '100%', sm: 'fit-content' },
           '& .MuiToggleButton-root': {
+            flex: { xs: 1, sm: 'initial' },
+            minWidth: { sm: 120 },
             textTransform: 'none',
             fontWeight: 600,
-            px: { xs: 2, sm: 3 },
-            py: 1,
-            border: 1,
+            px: { xs: 0.75, sm: 3 },
+            py: { xs: 0.75, sm: 1 },
             borderColor: 'divider',
-            fontSize: { xs: '0.875rem', sm: '1rem' },
-            minWidth: { xs: 'auto', sm: '120px' },
+            fontSize: { xs: '0.75rem', sm: '1rem' },
+            whiteSpace: 'nowrap',
             '&.Mui-selected': {
               bgcolor: 'primary.main',
               color: 'primary.contrastText',
@@ -48,28 +47,58 @@ export default function SubTabs({ value, onChange, accountId, onTripCreated }: S
           },
         }}
       >
-        <ToggleButton value={0} sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}>Upcoming</ToggleButton>
-        <ToggleButton value={1} sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}>Active</ToggleButton>
-        <ToggleButton value={2} sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}>Past</ToggleButton>
-        <ToggleButton value={3} sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}>Uncategorized</ToggleButton>
+        <ToggleButton value={0}>Upcoming</ToggleButton>
+        <ToggleButton value={1}>Active</ToggleButton>
+        <ToggleButton value={2}>Past</ToggleButton>
+        <ToggleButton value={3}>Uncategorized</ToggleButton>
       </ToggleButtonGroup>
-      <Button
-        startIcon={<AddIcon sx={{ bgcolor: 'primary.main', color: 'white', borderRadius: '50%', p: 0.2 }} />}
-        sx={{ 
-          color: 'primary.main', 
-          fontWeight: 600,
-          px: { xs: 2, sm: 2 },
-          py: { xs: 1, sm: 1 },
-          fontSize: { xs: '0.875rem', sm: '1rem' },
-          alignSelf: { xs: 'stretch', sm: 'auto' },
-          justifyContent: { xs: 'center', sm: 'flex-start' }
-        }}
-        onClick={() => setDialogOpen(true)}
-      >
-        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Add a Trip</Box>
-        <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Add Trip</Box>
-      </Button>
+
+      <Stack direction="row" justifyContent="flex-end" alignItems="center">
+        <Badge color="primary" variant="dot" invisible={typeFilter === 'all'}>
+          <IconButton
+            aria-label={`Filter trips by type. Current filter: ${typeFilter}`}
+            aria-controls={filterAnchor ? 'trip-type-filter-menu' : undefined}
+            aria-haspopup="true"
+            aria-expanded={filterAnchor ? 'true' : undefined}
+            onClick={(event) => setFilterAnchor(event.currentTarget)}
+            sx={{ border: 1, borderColor: 'divider', bgcolor: 'background.paper' }}
+          >
+            <FilterListRoundedIcon />
+          </IconButton>
+        </Badge>
+        <Menu
+          id="trip-type-filter-menu"
+          anchorEl={filterAnchor}
+          open={Boolean(filterAnchor)}
+          onClose={() => setFilterAnchor(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          {(['all', 'personal', 'work'] as const).map((option) => (
+            <MenuItem
+              key={option}
+              selected={typeFilter === option}
+              onClick={() => {
+                onTypeFilterChange(option);
+                setFilterAnchor(null);
+              }}
+            >
+              <ListItemIcon>{typeFilter === option ? <CheckIcon fontSize="small" /> : null}</ListItemIcon>
+              <ListItemText>{option.charAt(0).toUpperCase() + option.slice(1)}</ListItemText>
+            </MenuItem>
+          ))}
+        </Menu>
+      </Stack>
     </Stack>
+
+    <Fab
+      color="primary"
+      aria-label="Add trip"
+      onClick={() => setDialogOpen(true)}
+      sx={{ position: 'fixed', right: { xs: 20, sm: 32 }, bottom: { xs: 20, sm: 32 }, zIndex: 1200 }}
+    >
+      <AddIcon />
+    </Fab>
 
     <AddTripDialog
       open={dialogOpen}

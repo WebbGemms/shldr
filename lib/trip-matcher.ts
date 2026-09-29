@@ -212,6 +212,7 @@ async function getOrCreateUncategorizedTrip(opts: {
   accountId: string;
   userId: string;
   event: ParsedEmailEvent;
+  tripType: 'personal' | 'work';
 }): Promise<MatchResult> {
   const date = (opts.event.startDateTime ?? new Date()).toISOString().slice(0, 10);
   const [trip] = await db
@@ -222,7 +223,8 @@ async function getOrCreateUncategorizedTrip(opts: {
       startDate: date,
       endDate: date,
       status: 'planning',
-      externalUid: 'uncategorized',
+      type: opts.tripType,
+      externalUid: `uncategorized-${opts.tripType}`,
       externalSource: 'email_import',
       isUncategorized: true,
       createdBy: opts.userId,
@@ -258,8 +260,9 @@ export async function matchOrCreateTrip(opts: {
   event: ParsedEmailEvent;
   /** Optional: override the candidate trip title when creating a new trip */
   suggestedTitle?: string;
+  tripType?: 'personal' | 'work';
 }): Promise<TripMatchOutcome> {
-  const { accountId, userId, event } = opts;
+  const { accountId, userId, event, tripType = 'personal' } = opts;
 
   console.log('[trip-matcher] Matching event to trip:', {
     accountId,
@@ -275,7 +278,7 @@ export async function matchOrCreateTrip(opts: {
 
   // ── 1. Load all non-cancelled trips for this account ──────────────────────
   const candidates = await db.query.trips.findMany({
-    where: and(eq(trips.accountId, accountId)),
+    where: and(eq(trips.accountId, accountId), eq(trips.type, tripType)),
     with: { tripDestinations: true },
   });
 
@@ -294,7 +297,7 @@ export async function matchOrCreateTrip(opts: {
   }
 
   if (isDetailEvent(event)) {
-    return getOrCreateUncategorizedTrip({ accountId, userId, event });
+    return getOrCreateUncategorizedTrip({ accountId, userId, event, tripType });
   }
 
   // ── 3. No match — create a new trip ───────────────────────────────────────
@@ -323,6 +326,7 @@ export async function matchOrCreateTrip(opts: {
       destinationCity: event.destinationCity ?? event.location ?? undefined,
       destinationCountry: event.destinationCountry ?? undefined,
       status: 'confirmed',
+      type: tripType,
       externalSource: 'email_import',
       createdBy: userId,
     })

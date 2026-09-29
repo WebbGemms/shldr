@@ -32,6 +32,7 @@ dayjs.extend(utc);
 import { useRouter } from 'next/navigation';
 import {
   ArrowBackIcon,
+  CloseIcon,
   EditIcon,
   MoreHorizIcon,
   DeleteIcon,
@@ -68,6 +69,7 @@ interface TripEventDetailProps {
   initialMode?: 'view' | 'edit';
   backHref?: string;
   backLabel?: string;
+  onClose?: () => void;
   onDeleted?: () => void;
   onUpdated?: (updated: APIReservation) => void;
 }
@@ -183,6 +185,7 @@ export default function TripEventDetail({
   initialMode = 'view',
   backHref,
   backLabel,
+  onClose,
   onDeleted,
   onUpdated,
 }: TripEventDetailProps) {
@@ -326,14 +329,24 @@ export default function TripEventDetail({
 
   return (
     <Box>
-      {/* Back button */}
-      <Button
-        startIcon={<ArrowBackIcon />}
-        onClick={() => router.push(backHref ?? `/tripdetails/${tripId}`)}
-        sx={{ mb: 3, color: 'primary.main', fontWeight: 600 }}
-      >
-        Back to {backLabel ?? tripTitle}
-      </Button>
+      {/* Back / Close button */}
+      {onClose ? (
+        <Button
+          startIcon={<CloseIcon />}
+          onClick={onClose}
+          sx={{ mb: 3, color: 'text.primary', fontWeight: 600 }}
+        >
+          Close
+        </Button>
+      ) : (
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => router.push(backHref ?? `/tripdetails/${tripId}`)}
+          sx={{ mb: 3, color: 'primary.main', fontWeight: 600 }}
+        >
+          Back to {backLabel ?? tripTitle}
+        </Button>
+      )}
 
       {/* Header */}
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems="flex-start" spacing={2} sx={{ mb: 4 }}>

@@ -12,7 +12,7 @@ import {
   index,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
-import { accounts } from './accounts';
+import { accounts, reservationEmailTripTypeEnum } from './accounts';
 import { rankTiers } from './rank-tiers';
 
 export const tripStatusEnum = pgEnum('trip_status', [
@@ -39,6 +39,7 @@ export const trips = pgTable(
     title: varchar('title', { length: 255 }).notNull(),
     description: text('description'),
     status: tripStatusEnum('status').notNull().default('planning'),
+    type: reservationEmailTripTypeEnum('type').notNull().default('personal'),
     startDate: date('start_date').notNull(),
     endDate: date('end_date').notNull(),
     originAirport: varchar('origin_airport', { length: 10 }),
@@ -62,6 +63,7 @@ export const trips = pgTable(
     index('trips_account_id_idx').on(t.accountId),
     index('trips_start_date_idx').on(t.startDate),
     index('trips_status_idx').on(t.status),
+    index('trips_type_idx').on(t.type),
     index('trips_created_by_idx').on(t.createdBy),
     index('trips_external_uid_idx').on(t.externalUid),
     index('trips_rank_tier_idx').on(t.rankTier),
