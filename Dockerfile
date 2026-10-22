@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.6
 
 # ---------- Base image ----------
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 
 # ---------- deps: install ALL deps for building ----------
 FROM base AS deps
@@ -46,7 +46,7 @@ ENV NODE_ENV=production
 RUN NODE_OPTIONS="--dns-result-order=ipv4first --no-warnings --max-old-space-size=4096" npm run build
 
 # ---------- runner: minimal production image ----------
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_OPTIONS=--dns-result-order=ipv4first
