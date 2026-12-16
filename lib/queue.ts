@@ -68,6 +68,16 @@ export interface NotificationsJob {
   isNewTrip: boolean;
 }
 
+export interface AiResearchJob {
+  runId: string;
+  conversationId: string;
+  accountId: string;
+  tripId?: string | null;
+  userId: string;
+  content: string;
+  mode: 'auto' | 'research' | 'itinerary' | 'book';
+}
+
 export type EmailDeliveryJob =
   | { kind: 'trip-import-confirmation'; options: TripImportConfirmationOptions }
   | { kind: 'trip-import-failure'; options: TripImportFailureOptions }
@@ -137,6 +147,13 @@ export async function enqueueEmailDelivery(job: EmailDeliveryJob, jobId?: string
   });
 }
 
+export async function enqueueAiResearch(job: AiResearchJob) {
+  const queue = getQueue('ai-research');
+  await queue.add('research', job, {
+    jobId: `ai-run-${job.runId}`,
+  });
+}
+
 export async function scheduleWatchRenewal() {
   const queue = getQueue('gmail-watch-renewal');
   await queue.add(
@@ -158,6 +175,7 @@ const BULLBOARD_QUEUE_NAMES = [
   'notifications',
   'email-delivery',
   'gmail-watch-renewal',
+  'ai-research',
 ];
 
 export function getBullBoardQueues() {
