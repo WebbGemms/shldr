@@ -33,6 +33,10 @@ import {
   wishlistDestinations,
   rankTiers,
   rankedCities,
+  aiConversations,
+  aiMessages,
+  aiAgentRuns,
+  bookingIntents,
 } from './schema';
 
 export const userRelations = relations(user, ({ many }) => ({
@@ -423,6 +427,81 @@ export const rankedCitiesRelations = relations(rankedCities, ({ one }) => ({
   tier: one(rankTiers, {
     fields: [rankedCities.rankTierId],
     references: [rankTiers.id],
+  }),
+}));
+
+export const aiConversationsRelations = relations(aiConversations, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [aiConversations.accountId],
+    references: [accounts.id],
+  }),
+  trip: one(trips, {
+    fields: [aiConversations.tripId],
+    references: [trips.id],
+  }),
+  user: one(user, {
+    fields: [aiConversations.userId],
+    references: [user.id],
+  }),
+  messages: many(aiMessages),
+  runs: many(aiAgentRuns),
+  bookingIntents: many(bookingIntents),
+}));
+
+export const aiMessagesRelations = relations(aiMessages, ({ one }) => ({
+  conversation: one(aiConversations, {
+    fields: [aiMessages.conversationId],
+    references: [aiConversations.id],
+  }),
+  appliedTrip: one(trips, {
+    fields: [aiMessages.appliedTripId],
+    references: [trips.id],
+  }),
+}));
+
+export const aiAgentRunsRelations = relations(aiAgentRuns, ({ one }) => ({
+  conversation: one(aiConversations, {
+    fields: [aiAgentRuns.conversationId],
+    references: [aiConversations.id],
+  }),
+  message: one(aiMessages, {
+    fields: [aiAgentRuns.messageId],
+    references: [aiMessages.id],
+  }),
+  account: one(accounts, {
+    fields: [aiAgentRuns.accountId],
+    references: [accounts.id],
+  }),
+  user: one(user, {
+    fields: [aiAgentRuns.userId],
+    references: [user.id],
+  }),
+}));
+
+export const bookingIntentsRelations = relations(bookingIntents, ({ one }) => ({
+  account: one(accounts, {
+    fields: [bookingIntents.accountId],
+    references: [accounts.id],
+  }),
+  trip: one(trips, {
+    fields: [bookingIntents.tripId],
+    references: [trips.id],
+  }),
+  reservation: one(reservations, {
+    fields: [bookingIntents.reservationId],
+    references: [reservations.id],
+  }),
+  conversation: one(aiConversations, {
+    fields: [bookingIntents.conversationId],
+    references: [aiConversations.id],
+  }),
+  message: one(aiMessages, {
+    fields: [bookingIntents.messageId],
+    references: [aiMessages.id],
+  }),
+  createdByUser: one(user, {
+    fields: [bookingIntents.createdBy],
+    references: [user.id],
   }),
 }));
 

@@ -31,6 +31,7 @@ export const reservationSourceEnum = pgEnum('reservation_source', [
   'email_import',
   'calendar_import',
   'api_import',
+  'ai_agent',
 ]);
 
 export const reservations = pgTable(
